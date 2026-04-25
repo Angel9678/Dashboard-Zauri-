@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zauri Dashboard - Prototipo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'dark-bg': '#0f0f16',
+                        'card-bg': '#151527',
+                        'accent-purple': '#9f7bff',
+                        'accent-blue': '#3b82f6',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .fade-in {
+            animation: fadeIn 1s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 3.5rem;
+            height: 2rem;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #374151, #1f2937);
+            border-radius: 2rem;
+            transition: 0.4s;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 1.5rem;
+            width: 1.5rem;
+            left: 0.25rem;
+            bottom: 0.25rem;
+            background: linear-gradient(135deg, #9f7bff, #3b82f6);
+            border-radius: 50%;
+            transition: 0.4s;
+        }
+        input:checked + .slider {
+            background: linear-gradient(135deg, #9f7bff, #3b82f6);
+        }
+        input:checked + .slider:before {
+            transform: translateX(1.5rem);
+        }
+    </style>
+</head>
+<body class="bg-dark-bg text-gray-100 min-h-screen flex items-center justify-center p-4">
+    <main class="w-full max-w-md bg-card-bg border border-gray-700 rounded-3xl p-6 shadow-2xl">
+        <div id="saludo" class="text-center mb-6 opacity-0">
+            <h1 class="text-3xl font-bold bg-gradient-to-r from-accent-purple to-accent-blue bg-clip-text text-transparent mb-2">
+                Panel de Zauri
+            </h1>
+            <p class="text-lg">Bienvenido, <span id="usuario" class="font-semibold">Cargando...</span></p>
+        </div>
+
+        <div class="space-y-4">
+            <!-- Música -->
+            <div class="bg-gray-800 border border-gray-600 rounded-2xl p-4">
+                <div class="flex items-center justify-between">
+                    <label for="music-toggle" class="text-lg font-medium">Comando de Música</label>
+                    <label class="toggle-switch">
+                        <input id="music-toggle" type="checkbox" onchange="updateFirebase('module-music', this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <p class="text-sm text-gray-400 mt-2">Activa o desactiva el módulo de música. Los cambios se sincronizan automáticamente con Firebase.</p>
+            </div>
+
+            <!-- Voz -->
+            <div class="bg-gray-800 border border-gray-600 rounded-2xl p-4">
+                <div class="flex items-center justify-between">
+                    <label for="voice-toggle" class="text-lg font-medium">Comando de Voz</label>
+                    <label class="toggle-switch">
+                        <input id="voice-toggle" type="checkbox" onchange="updateFirebase('cmd-voice', this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <p class="text-sm text-gray-400 mt-2">Controla el comando de voz. Sincronización en tiempo real.</p>
+            </div>
+
+            <!-- Gestión -->
+            <div class="bg-gray-800 border border-gray-600 rounded-2xl p-4">
+                <div class="flex items-center justify-between">
+                    <label for="playback-toggle" class="text-lg font-medium">Comando de Gestión</label>
+                    <label class="toggle-switch">
+                        <input id="playback-toggle" type="checkbox" onchange="updateFirebase('cmd-playback', this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <p class="text-sm text-gray-400 mt-2">Gestiona el playback. Cambios guardados en Firebase.</p>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js';
+        import { getDatabase, ref, set } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js';
+
+        const firebaseConfig = {
+            apiKey: 'AIzaSyCFYTRogH99upryQPYb5AcK5mUmsQyjULI',
+            authDomain: 'zauri-dashboard.firebaseapp.com',
+            projectId: 'zauri-dashboard',
+            storageBucket: 'zauri-dashboard.firebasestorage.app',
+            messagingSenderId: '889952016491',
+            appId: '1:889952016491:web:3a07d588a12fab3169b92e'
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        window.updateFirebase = async function (id, estado) {
+            try {
+                await set(ref(db, `bot/config/${id}`), estado);
+                console.log(`Sincronizado: ${id} es ${estado}`);
+            } catch (e) {
+                console.error(e);
+            }
+        };
+    </script>
+    <script>
+        async function loadDiscordUser() {
+            const hash = new URLSearchParams(window.location.hash.slice(1));
+            const token = hash.get('access_token');
+
+            if (!token) return;
+
+            try {
+                const res = await fetch('https://discord.com/api/users/@me', {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                if (!res.ok) throw new Error('Error al obtener usuario');
+                const user = await res.json();
+                document.getElementById('usuario').textContent = user.username;
+                document.getElementById('saludo').classList.add('fade-in');
+                document.getElementById('saludo').classList.remove('opacity-0');
+            } catch (error) {
+                console.error(error);
+                document.getElementById('usuario').textContent = 'Error al cargar';
+                document.getElementById('saludo').classList.add('fade-in');
+                document.getElementById('saludo').classList.remove('opacity-0');
+            }
+        }
+
+        window.onload = loadDiscordUser;
+    </script>
+</body>
+</html>
+
+
